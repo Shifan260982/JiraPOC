@@ -107,4 +107,74 @@ button, input { font: inherit; color: inherit; }
 .send:hover { background: var(--accent-hover); }
 .send:disabled { opacity: 0.45; cursor: default; }
 
+/* ---------------------------------------------------------------- page bot */
+.bot-row { position: relative; z-index: 2; display: flex; align-items: flex-end; gap: 10px; }
+.bot-row.perched { margin: 0 22px -22px 0; } /* sits on the chat panel's top edge */
+.bot-row.perched + .panel { height: min(580px, calc(100vh - 96px)); } /* room for the bot on short screens */
+
+.bot {
+  width: 60px; height: 68px; padding: 0; border: 0; background: none; cursor: pointer; perspective: 400px;
+  filter: drop-shadow(0 6px 10px rgba(10, 10, 10, 0.18));
+}
+.bot .card { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 600ms var(--ease); }
+.face { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; overflow: visible; }
+.face.back { transform: rotateY(180deg); }
+.face .shell { fill: #fff; stroke: var(--ink); stroke-width: 2.5; }
+.face .visor { fill: var(--ink); }
+.face .eyes rect { fill: #7dd3fc; transform-box: fill-box; transform-origin: center; animation: blink-eye 4.5s infinite; }
+.face .bulb { fill: var(--accent); }
+.face .stroke { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; fill: none; }
+.face .vent { stroke: var(--line-strong); }
+@keyframes blink-eye { 0%, 92%, 100% { transform: none; } 95% { transform: scaleY(0.1); } }
+
+/* idle and ready: a gentle hover; hello and ready arrive with a pop */
+.bot.idle .card, .bot.ready .card, .bot.found .card { animation: hover 3s ease-in-out infinite; }
+.bot.hello, .bot.ready { animation: pop 650ms var(--ease) both; }
+@keyframes hover { 50% { translate: 0 -4px; } }
+@keyframes pop { 0% { opacity: 0; transform: translateY(24px) scale(0.3); } 60% { opacity: 1; transform: translateY(-6px) scale(1.08); } 100% { transform: none; } }
+
+/* scanning: turns its back to us to face the page, antenna light pulses */
+.bot.scanning .card { transform: rotateY(180deg); }
+.bot.scanning .bulb { animation: pulse 700ms ease-in-out infinite; }
+@keyframes pulse { 50% { fill: #7dd3fc; } }
+
+/* away: dives into the page to read the other pages */
+.bot.away { pointer-events: none; animation: dive 900ms cubic-bezier(0.5, 0, 0.75, 0) forwards; }
+.bot.away .card { transform: rotateY(180deg); }
+@keyframes dive {
+  0% { transform: none; opacity: 1; }
+  25% { transform: translateY(-14px) scale(1.06); opacity: 1; }
+  100% { transform: translate(-32vw, -38vh) scale(0.08); opacity: 0; filter: blur(3px); }
+}
+
+/* the scan line sweeping the page */
+.scan { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.scan span {
+  position: absolute; left: 0; right: 0; height: 90px; top: -90px;
+  background: linear-gradient(to bottom, rgba(59, 91, 219, 0), rgba(59, 91, 219, 0.10) 85%, rgba(59, 91, 219, 0.55) 98%, rgba(125, 211, 252, 0.9));
+  animation: sweep 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes sweep { to { transform: translateY(calc(100vh + 90px)); } }
+
+.bubble {
+  position: relative; max-width: 240px; margin-bottom: 30px; padding: 10px 12px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); animation: rise 220ms var(--ease);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.bubble::after { /* tail pointing at the bot */
+  content: ""; position: absolute; right: -6px; bottom: 14px; width: 10px; height: 10px; background: var(--surface);
+  border: 1px solid var(--line); border-width: 1px 1px 0 0; transform: rotate(45deg);
+}
+.bubble p { margin: 0; padding-right: 14px; font-size: 13px; color: var(--ink); }
+.bubble-x { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; line-height: 1; }
+.bubble-x:hover { background: var(--bg); color: var(--ink); }
+.bubble-cta { align-self: flex-start; height: 30px; padding: 0 12px; border: 0; border-radius: var(--radius-s); background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.bubble-cta:hover { background: var(--accent-hover); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bot, .bot .card, .face .eyes rect, .bot .bulb, .bubble { animation: none !important; transition: none; }
+  .bot.away { opacity: 0; }
+  .scan span { animation: none; top: 0; height: 100%; background: rgba(59, 91, 219, 0.05); }
+}
+
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

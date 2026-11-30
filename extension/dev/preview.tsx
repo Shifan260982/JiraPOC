@@ -5,7 +5,7 @@
  */
 import { createRoot } from "react-dom/client";
 import fixture from "../../backend/tests/fixtures/sample_scan.json";
-import type { ChatSession, OverlayRequest } from "../src/shared/chat";
+import type { BotStatus, ChatSession, OverlayCommand, OverlayRequest } from "../src/shared/chat";
 import type { ScanEvent, ScanResult } from "../src/shared/types";
 import { ChatApp, type Send } from "../src/overlay/App";
 import overlayCss from "../src/overlay/overlay.css?inline";
@@ -19,6 +19,7 @@ const area = (name: string) => ({
 store.local.settings = { startUrls: [], backendUrl: location.origin };
 
 let openChat = () => {};
+let setBot = (_: BotStatus) => {};
 const scan: ScanResult = {
   startedAt: fixture.scanned_at, finishedAt: fixture.scanned_at, pagesVisited: fixture.pages_visited, pagesFailed: [],
   cancelled: false, hitPageLimit: false,
@@ -38,7 +39,7 @@ Object.assign(globalThis, {
       executeScript: async (o: { func?: unknown }) => o.func ? [{ result: tabUrl.endsWith("board.html")
         ? { title: "Foresight Board", links: [] }
         : { title: "Mock tool", links: [{ url: "http://localhost:5500/board.html", label: "Foresight Board — Saffron" }, { url: "http://localhost:5500/issues.html", label: "Jira issues" }] } }] : [] },
-    tabs: { query: async () => [{ id: 1, url: "http://localhost:5500/board.html" }], onActivated: noop, sendMessage: async () => openChat(),
+    tabs: { query: async () => [{ id: 1, url: "http://localhost:5500/board.html" }], onActivated: noop, sendMessage: async (_id: number, msg: OverlayCommand) => msg.type === "bot" ? setBot(msg) : openChat(),
       create: async () => ({ id: 2 }), get: async () => ({ url: tabUrl }), remove: async () => {},
       update: async (_id: number, { url }: { url: string }) => { tabUrl = url; setTimeout(() => loaded.forEach((l) => l(2, { status: "complete" }))); },
       onUpdated: { addListener: (l: (id: number, i: { status: string }) => void) => loaded.add(l), removeListener: (l: (id: number, i: { status: string }) => void) => loaded.delete(l) } },
@@ -85,6 +86,8 @@ const mount = document.createElement("div");
 shadow.append(style, mount);
 const root = createRoot(mount);
 let signal = 0;
-const render = () => root.render(<ChatApp send={send} openSignal={signal} />);
+let bot: BotStatus = { state: "idle" };
+const render = () => root.render(<ChatApp send={send} openSignal={signal} bot={bot} />);
 openChat = () => { signal += 1; render(); };
+setBot = (b) => { bot = { state: b.state, text: b.text }; render(); };
 render();

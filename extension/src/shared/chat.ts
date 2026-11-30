@@ -34,8 +34,18 @@ export type OverlayRequest =
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
+/**
+ * The page bot: hello (waiting for access), scanning (reading this page), found (pages listed in the panel),
+ * away (gone into the site reading pages), ready (data read), idle (sitting quietly).
+ */
+export type BotState = "hello" | "scanning" | "found" | "away" | "ready" | "idle";
+export interface BotStatus {
+  state: BotState;
+  text?: string;
+}
+
 /** Messages the extension sends to the overlay in a tab. */
-export type OverlayCommand = { type: "overlay:open" };
+export type OverlayCommand = { type: "overlay:open" } | ({ type: "bot" } & BotStatus);
 
 /** What the latest read produced; kept in chrome.storage.session (memory only, cleared when the browser closes). */
 export interface ChatSession {

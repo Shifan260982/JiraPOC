@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { ChatReply, ChatStatus, ChatTurn, OverlayRequest, Result } from "../shared/chat";
+import type { BotStatus, ChatReply, ChatStatus, ChatTurn, OverlayRequest, Result } from "../shared/chat";
+import { Bot } from "./Bot";
 import { isAlert, toBlocks, type Inline } from "./format";
 
 type Entry =
@@ -78,8 +79,9 @@ const CloseIcon = () => (
   </svg>
 );
 
-export function ChatApp({ send, openSignal }: { send: Send; openSignal: number }) {
+export function ChatApp({ send, openSignal, bot = { state: "idle" } }: { send: Send; openSignal: number; bot?: BotStatus }) {
   const [open, setOpen] = useState(false);
+  const [bubbleHidden, setBubbleHidden] = useState(false);
   const [status, setStatus] = useState<ChatStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -100,6 +102,9 @@ export function ChatApp({ send, openSignal }: { send: Send; openSignal: number }
   useEffect(() => {
     if (openSignal > 0) setOpen(true);
   }, [openSignal]);
+
+  // Every new bot message is shown, even if the previous one was hidden.
+  useEffect(() => setBubbleHidden(false), [bot.state, bot.text]);
 
   useEffect(() => {
     if (!open) return;
@@ -140,18 +145,28 @@ export function ChatApp({ send, openSignal }: { send: Send; openSignal: number }
     ? new Date(status.read_at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
     : status?.as_of ? new Date(status.as_of).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null;
 
+  const hasData = bot.state === "ready" || bot.state === "idle";
+  const botView = (
+    <Bot status={bot} perched={open} bubble={!open && !bubbleHidden} onActivate={() => setOpen(true)}
+      onToggleBubble={() => setBubbleHidden((h) => !h)} />
+  );
+
   if (!open) {
     return (
       <div className="root">
-        <button ref={launcherRef} type="button" className="launcher" onClick={() => setOpen(true)} aria-label="Ask about this project">
-          <ChatIcon /> Ask
-        </button>
+        {botView}
+        {hasData && (
+          <button ref={launcherRef} type="button" className="launcher" onClick={() => setOpen(true)} aria-label="Ask about this project">
+            <ChatIcon /> Ask
+          </button>
+        )}
       </div>
     );
   }
 
   return (
     <div className="root">
+      {botView}
       <section className="panel" role="dialog" aria-modal="false" aria-labelledby="chat-title"
         onKeyDown={(e) => e.key === "Escape" && close()}>
         <header className="head">
