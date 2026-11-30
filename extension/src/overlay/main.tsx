@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import type { OverlayCommand, OverlayRequest, Result } from "../shared/chat";
+import type { BotStatus, OverlayCommand, OverlayRequest, Result } from "../shared/chat";
 import { ChatApp, type Send } from "./App";
 import css from "./overlay.css?inline";
 
@@ -21,14 +21,14 @@ if (!document.getElementById(HOST_ID)) {
 
   const root = createRoot(mount);
   let openSignal = 0;
-  const render = () => root.render(<ChatApp send={send} openSignal={openSignal} />);
+  let bot: BotStatus = { state: "idle" };
+  const render = () => root.render(<ChatApp send={send} openSignal={openSignal} bot={bot} />);
   render();
 
   chrome.runtime.onMessage.addListener((msg: OverlayCommand, sender) => {
     if (sender.id !== chrome.runtime.id) return;
-    if (msg.type === "overlay:open") {
-      openSignal += 1;
-      render();
-    }
+    if (msg.type === "overlay:open") openSignal += 1;
+    else if (msg.type === "bot") bot = { state: msg.state, text: msg.text };
+    render();
   });
 }

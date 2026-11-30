@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { loadChatSession, registerOverlay, saveChatSession, type ChatSession } from "../shared/chat";
+import { loadChatSession, registerOverlay, saveChatSession, type BotState, type ChatSession, type OverlayCommand } from "../shared/chat";
 import { loadSettings, requiredOrigins, saveSettings, selectorError, validateSettings } from "../shared/settings";
 import type { ScanEvent, ScanRequest, ScanResult, Settings } from "../shared/types";
 import { normaliseUrl, originsOf } from "../shared/urls";
@@ -119,6 +119,30 @@ export function App() {
   const [session, setSession] = useState<ChatSession | null>(null);
   const [onToolPage, setOnToolPage] = useState(false);
   const portRef = useRef<chrome.runtime.Port | null>(null);
+  const botTab = useRef<number | null>(null);
+
+  // The bot lives in the page the user started from; it needs access to that page, so before access it may not show.
+  const tellBot = async (state: BotState, text?: string) => {
+    const tabId = botTab.current;
+    if (!tabId) return;
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, files: ["overlay.js"] }); // mounts once per page
+      await chrome.tabs.sendMessage(tabId, { type: "bot", state, text } satisfies OverlayCommand);
+    } catch {
+      // No access to this page yet, or a browser page: carry on without the bot.
+    }
+  };
+
+  // Opening the extension greets the user on the page, unless this site's data is already read.
+  useEffect(() => {
+    void (async () => {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      const s = await loadChatSession();
+      if (!tab?.id || !tab.url || s?.toolOrigins.includes(new URL(tab.url).origin)) return;
+      botTab.current = tab.id;
+      await tellBot("hello", "Hi! I'm your project assistant. Click Find pages in the side panel and allow access, and I'll read this site for you.");
+    })();
+  }, []);
 
   useEffect(() => {
     void loadSettings().then(setSettings);
@@ -172,9 +196,11 @@ export function App() {
       setSession(next);
       setIngest(res);
       setPhase("done");
+      void tellBot("ready", `Ready! I've read ${plural(result.pagesVisited.length, "page")}. Ask me anything about them.`);
     } catch (e) {
       setErrors([`The assistant server didn't accept the data: ${e instanceof Error ? e.message : String(e)}. Check it is running, then read again.`]);
       setPhase("error");
+      void tellBot("hello", "I read the pages, but the assistant server didn't accept the data. The side panel says why.");
     }
   };
 
@@ -186,12 +212,17 @@ export function App() {
     if (!granted) return setErrors(["The extension needs access to this site and the assistant server to find pages."]);
     setErrors([]);
     setFinding(true);
+    botTab.current = (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id ?? null;
+    void tellBot("scanning", "Reading this page…");
     try {
-      const pages = await discoverPages(tabUrl, settings.excludePatterns);
+      // At least one sweep of the scan animation, so a fast local site doesn't just flash it.
+      const [pages] = await Promise.all([discoverPages(tabUrl, settings.excludePatterns), new Promise((r) => setTimeout(r, 1800))]);
       setFound(pages);
       setPicked(pages.map((p) => p.url));
+      void tellBot("found", `I found ${plural(pages.length, "page")}. Tick the ones I should read in the side panel.`);
     } catch (e) {
       setErrors([e instanceof Error ? e.message : String(e)]);
+      void tellBot("hello", "I couldn't read this page. The side panel says why.");
     } finally {
       setFinding(false);
     }
@@ -214,6 +245,8 @@ export function App() {
     setPageWarnings([]);
     setProgress(null);
     setPhase("reading");
+    botTab.current ??= (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id ?? null;
+    void tellBot("away");
 
     const port = chrome.runtime.connect({ name: "scan" });
     portRef.current = port;
@@ -224,12 +257,14 @@ export function App() {
         setErrors([e.error]);
         setPhase("error");
         port.disconnect();
+        void tellBot("hello", "I couldn't finish reading. The side panel says why.");
       } else if (e.type === "done") {
         port.disconnect();
         setScan(e.result);
         if (e.result.tables.length === 0) {
           setErrors(["No tables were found on the chosen pages. Choose other pages, or check you are signed in to the tool."]);
           setPhase("error");
+          void tellBot("hello", "Those pages had no project tables for me to read. Try choosing other pages.");
         } else void finish(s, e.result);
       }
     });
