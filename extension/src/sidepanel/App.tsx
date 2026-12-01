@@ -218,7 +218,7 @@ export function App() {
       // At least one sweep of the scan animation, so a fast local site doesn't just flash it.
       const [pages] = await Promise.all([discoverPages(tabUrl, settings.excludePatterns), new Promise((r) => setTimeout(r, 1800))]);
       setFound(pages);
-      setPicked(pages.map((p) => p.url));
+      setPicked(pages.filter((p) => p.url === normaliseUrl(tabUrl)).map((p) => p.url)); // only the open page; the user ticks the rest
       void tellBot("found", `I found ${plural(pages.length, "page")}. Tick the ones I should read in the side panel.`);
     } catch (e) {
       setErrors([e instanceof Error ? e.message : String(e)]);
