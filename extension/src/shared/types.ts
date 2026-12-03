@@ -60,7 +60,13 @@ export interface ScanResult {
 }
 
 /** Messages on the "scan" port between side panel and service worker. */
-export type ScanRequest = { type: "start"; settings: Settings } | { type: "cancel" };
+export type ScanRequest = { type: "start"; settings: Settings; openTab?: OpenTab } | { type: "cancel" };
+
+/** The tab the user is looking at: its page is read as it is now, not reloaded, so a single-page app keeps its view. */
+export interface OpenTab {
+  id: number;
+  url: string;
+}
 
 export type ScanEvent =
   | { type: "progress"; visited: number; queued: number; url: string; tablesFound: number; rowsFound: number }

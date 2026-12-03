@@ -75,7 +75,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
     scanRunning = true;
     try {
-      const result = await runScan(msg.settings, post, () => cancelled);
+      const result = await runScan(msg.settings, post, () => cancelled, msg.openTab);
       post({ type: "done", result });
     } catch (e) {
       post({ type: "fatal", error: e instanceof Error ? e.message : String(e) });

@@ -32,7 +32,7 @@ export interface IngestResponse {
   projects: { key: string; name: string; overview: ProjectOverview; snapshot: unknown }[];
   board: BoardOverview | null;
   warnings: string[];
-  stats: { tables_received: number; issue_tables: number; rows_received: number; issues: number; workstreams: number };
+  stats: { tables_received: number; issue_tables: number; rows_received: number; issues: number; workstreams: number; tables: number };
 }
 
 /** Sends the raw scan to the backend, which normalises it into the shared project format. */

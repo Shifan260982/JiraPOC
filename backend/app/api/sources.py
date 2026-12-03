@@ -1,3 +1,5 @@
+import hashlib
+import json
 import logging
 from typing import Any
 
@@ -7,10 +9,21 @@ from app import store
 from app.analytics import resourcing
 from app.analytics.metrics import project_overview
 from app.connectors.utility_app.foresight import map_foresight
-from app.connectors.utility_app.mapper import UtilityScan, map_scan
+from app.connectors.utility_app.mapper import ScannedTable, UtilityScan, map_scan
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/sources", tags=["sources"])
+
+
+def _unique_tables(scan: UtilityScan) -> list[ScannedTable]:
+    """Every scanned table once: a single-page app shows the same tables at several addresses (e.g. / and /login)."""
+    seen, out = set(), []
+    for t in scan.tables:
+        digest = hashlib.sha256(json.dumps(t.model_dump(include={"headers", "rows"}), sort_keys=True).encode()).digest()
+        if digest not in seen:
+            seen.add(digest)
+            out.append(t)
+    return out
 
 
 @router.post("/utility/ingest")
@@ -20,9 +33,10 @@ def ingest_utility_scan(scan: UtilityScan) -> dict[str, Any]:
     board, board_warnings = map_foresight(scan)
     warnings += board_warnings
     if not snapshots and board is None:
-        warnings.append("No Jira issue tables or resourcing board were found on the scanned pages.")
-    dataset = store.put(snapshots, board)
+        warnings.append("No Jira issue tables or resourcing board were found; the chat answers from the other tables read.")
+    dataset = store.put(snapshots, board, _unique_tables(scan))
     stats["workstreams"] = len(board.workstreams) if board else 0
+    stats["tables"] = len(dataset.tables)
     log.info("Utility scan ingested: dataset=%s %s, %d warning type(s)", dataset.id, stats, len(warnings))
     return {
         "dataset_id": dataset.id,
