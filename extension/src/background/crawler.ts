@@ -1,4 +1,4 @@
-import type { ExtractedTable, ScanEvent, ScanResult, Settings } from "../shared/types";
+import type { ExtractedTable, OpenTab, ScanEvent, ScanResult, Settings } from "../shared/types";
 import { normaliseUrl, originsOf, shouldFollow } from "../shared/urls";
 import { extractPage, type ExtractOptions } from "./extract";
 
@@ -40,13 +40,17 @@ function waitForLoad(tabId: number, navigate: () => Promise<unknown>): Promise<v
 /**
  * Reads exactly the pages in settings.startUrls (the ones the user ticked) in one background tab, using the
  * user's existing sign-in. Links are not followed: discoverPages offers them for the user to choose.
+ * The open tab's page is read where it is, without reloading or clicking, because a single-page app reloaded
+ * at its address only shows its home view.
  */
 export async function runScan(
   settings: Settings,
   emit: (e: ScanEvent) => void,
   isCancelled: () => boolean,
+  openTab?: OpenTab,
 ): Promise<ScanResult> {
   const toolOrigins = originsOf(settings.startUrls);
+  const openUrl = openTab && normaliseUrl(openTab.url);
   const queue = [...new Set(settings.startUrls.map((u) => normaliseUrl(u)).filter((u): u is string => !!u))];
   const result: ScanResult = {
     startedAt: new Date().toISOString(),
@@ -72,24 +76,29 @@ export async function runScan(
         break;
       }
       const url = queue.shift()!;
+      const inOpenTab = !!openTab && url === openUrl;
+      const target = inOpenTab ? openTab.id : tabId;
       try {
-        // A hash-only change does not reload the page and may not fire "complete"; force a fresh load.
-        if (withoutHash(url) === withoutHash(currentUrl) && url !== currentUrl) {
-          await waitForLoad(tabId, () => chrome.tabs.update(tabId, { url: "about:blank" }));
+        if (!inOpenTab) {
+          // A hash-only change does not reload the page and may not fire "complete"; force a fresh load.
+          if (withoutHash(url) === withoutHash(currentUrl) && url !== currentUrl) {
+            await waitForLoad(tabId, () => chrome.tabs.update(tabId, { url: "about:blank" }));
+          }
+          await waitForLoad(tabId, () => chrome.tabs.update(tabId, { url }));
+          currentUrl = url;
         }
-        await waitForLoad(tabId, () => chrome.tabs.update(tabId, { url }));
-        currentUrl = url;
 
         // Without host permission for the landing origin, tab.url is hidden: we were sent elsewhere (likely sign-in).
-        const landed = (await chrome.tabs.get(tabId)).url;
+        const landed = (await chrome.tabs.get(target)).url;
         if (!landed || !toolOrigins.has(new URL(landed).origin)) {
           throw new SignedOutError("Redirected away from the utility tool. Sign in to the tool in this browser, then scan again.");
         }
 
         const [injection] = await chrome.scripting.executeScript({
-          target: { tabId },
+          target: { tabId: target },
           func: extractPage,
-          args: [{ ...EXTRACT_OPTIONS, nextPageSelector: settings.nextPageSelector.trim(), maxPaginationClicks: settings.maxPaginationClicks }],
+          // Nothing is clicked in the user's own tab.
+          args: [{ ...EXTRACT_OPTIONS, nextPageSelector: settings.nextPageSelector.trim(), maxPaginationClicks: inOpenTab ? 0 : settings.maxPaginationClicks }],
         });
         const page = injection?.result;
         if (!page) throw new Error("Could not read the page");

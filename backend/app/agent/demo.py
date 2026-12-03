@@ -11,7 +11,17 @@ from typing import Any
 from app.agent.answer import ChatAnswer
 from app.agent.tools import MONTHS, ToolError, Toolset
 from app.analytics import resourcing
+from app.connectors.utility_app.mapper import ScannedTable
 from app.store import Dataset
+
+
+def table_label(t: ScannedTable) -> str:
+    """The nearest heading above a table, else its page title, else its address."""
+    # Context also holds notes (the extractor keeps elements classed "note"); a heading is short and not a note.
+    heading = next((c.text.strip() for c in reversed(t.context)
+                    if "note" not in c.cls and 0 < len(c.text.strip()) <= 80), "")
+    return heading or t.page_title or t.page_url
+
 
 def suggestions(ds: Dataset) -> list[str]:
     """Example questions the data read can answer, using real names from it."""
@@ -39,10 +49,15 @@ def no_answer(ds: Dataset) -> str:
         keys = ", ".join(p.project.key for p in ds.projects)
         issues = sum(len(p.issues) for p in ds.projects)
         covers.append(f"{issues} Jira issues in {keys} (status, assignees, due dates and blockers)")
+    if ds.tables:
+        labels = list(dict.fromkeys(table_label(t) for t in ds.tables))
+        n = len(ds.tables)
+        covers.append(f"{n} table{'' if n == 1 else 's'} in all (headings include {', '.join(labels[:3])})")
     if not covers:
         return "The pages that were read hold no project data yet. Read the Foresight board or Jira issue pages first."
-    lines = [f"I couldn't find that in the pages that were read. They cover {' and '.join(covers)}.",
-             "You could ask, for example:", *(f"- {q}" for q in suggestions(ds)[:3])]
+    lines = [f"I couldn't find that in the pages that were read. They cover {', '.join(covers[:-1]) + ' and ' * (len(covers) > 1) + covers[-1]}."]
+    if examples := suggestions(ds)[:3]:
+        lines += ["You could ask, for example:", *(f"- {q}" for q in examples)]
     lines.append("If the answer is on another page of the tool, choose that page in the side panel and read again.")
     return "\n".join(lines)
 
@@ -113,7 +128,9 @@ def route(ts: Toolset, message: str) -> tuple[str, dict[str, Any]]:
 def answer(ts: Toolset, message: str) -> ChatAnswer:
     tool, kwargs = route(ts, message)
     if tool == "help":
-        return ChatAnswer(text=no_answer(ts.ds), mode="demo")
+        note = ("\nAnswering from the other tables needs the language model, which isn't configured on the server."
+                if ts.ds.tables else "")
+        return ChatAnswer(text=no_answer(ts.ds) + note, mode="demo")
     try:
         result = getattr(ts, tool)(**kwargs)
     except ToolError as e:

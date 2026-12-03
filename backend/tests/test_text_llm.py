@@ -144,3 +144,55 @@ def test_load_dotenv_keeps_real_env(tmp_path, monkeypatch):
     import os
     assert (os.environ["NEW_VAR"], os.environ["KEEP_VAR"]) == ("from-file", "from-env")
     monkeypatch.delenv("NEW_VAR")
+
+
+# ---------------------------------------------------------------- general mode: tables that are not the board or Jira
+
+def stories_table(page: str = "https://tool.example/") -> dict:
+    """Synthetic table like a single-page app's home view; nothing in it is Foresight or Jira."""
+    cell = lambda t: {"text": t}  # noqa: E731
+    return {"page_url": page, "page_title": "Utilities", "table_index": 0, "pagination_step": 0,
+            "context": [{"text": "Recently Created Stories", "cls": "h2"}],
+            "headers": ["Project / Epic", "Stories created"],
+            "rows": [[cell("Billing / Invoices"), cell("3")], [cell("Portal / Login"), cell("2")], [cell("Total"), cell("5")]]}
+
+
+def general_scan(*tables: dict) -> UtilityScan:
+    return UtilityScan.model_validate({"scanned_at": "2026-12-01T09:00:00Z", "tables": list(tables)})
+
+
+def test_general_table_answers_through_retrieval(api):
+    from app.api.sources import ingest_utility_scan
+    fake = api({"a/first": "5 stories were created."})
+    res = ingest_utility_scan(general_scan(stories_table()))
+    a = text_llm.answer(Toolset(store.get(res["dataset_id"])), "How many stories were created?", [])
+    assert a.text == "5 stories were created." and a.tools_used == ["table"]
+    assert "Utilities > Recently Created Stories\nProject / Epic | Stories created" in fake.prompts[0]
+    assert "Total | 5" in fake.prompts[0]
+    assert a.evidence == [{"label": "Recently Created Stories", "url": "https://tool.example/"}]
+
+
+def test_duplicate_tables_are_kept_once(api):
+    from app.api.sources import ingest_utility_scan
+    res = ingest_utility_scan(general_scan(stories_table(), stories_table("https://tool.example/login")))
+    assert res["stats"]["tables"] == 1 and len(store.get(res["dataset_id"]).tables) == 1
+
+
+def test_long_table_is_cut_short_and_says_so():
+    t = general_scan(stories_table()).tables[0]
+    t.rows = t.rows * 40  # 120 rows
+    text = text_llm._table_text(t)
+    assert text.count("\n") - 2 == text_llm.TABLE_ROWS and "(table cut short: 60 more rows not shown)" in text
+
+
+def test_general_tables_without_matching_words_say_what_was_read(api):
+    fake = api({})
+    ds = store.put([], None, general_scan(stories_table()).tables)
+    a = text_llm.answer(Toolset(ds), "Who approved the budget?", [])
+    assert "1 table in all (headings include Recently Created Stories)" in a.text and fake.tried == []
+
+
+def test_demo_mode_says_it_cannot_answer_general_tables():
+    from app.agent import demo
+    a = demo.answer(Toolset(store.put([], None, general_scan(stories_table()).tables)), "How many stories were created?")
+    assert "needs the language model" in a.text

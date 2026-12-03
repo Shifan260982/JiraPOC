@@ -247,6 +247,9 @@ export function App() {
     setPhase("reading");
     botTab.current ??= (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id ?? null;
     void tellBot("away");
+    // The page the user started from is read as it is, so a single-page app's current view is what gets read.
+    const startTab = botTab.current ? await chrome.tabs.get(botTab.current).catch(() => null) : null;
+    const openTab = startTab?.id && startTab.url ? { id: startTab.id, url: startTab.url } : undefined;
 
     const port = chrome.runtime.connect({ name: "scan" });
     portRef.current = port;
@@ -268,13 +271,14 @@ export function App() {
         } else void finish(s, e.result);
       }
     });
-    port.postMessage({ type: "start", settings: s } satisfies ScanRequest);
+    port.postMessage({ type: "start", settings: s, openTab } satisfies ScanRequest);
   };
 
   const board = ingest?.board;
   const issueCount = ingest?.stats.issues ?? 0;
   const claim = ingest
-    ? [board && plural(board.workstreams, "workstream"), issueCount > 0 && plural(issueCount, "issue")].filter(Boolean).join(" and ") + " read"
+    ? ([board && plural(board.workstreams, "workstream"), issueCount > 0 && plural(issueCount, "issue")].filter(Boolean).join(" and ")
+      || plural(ingest.stats.tables, "table")) + " read"
     : null;
 
   return (
