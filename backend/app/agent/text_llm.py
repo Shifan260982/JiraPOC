@@ -159,6 +159,9 @@ def _answer_from_context(ts: Toolset, message: str, turns: list[dict[str, str]])
 
 
 def answer(ts: Toolset, message: str, history: list[dict[str, str]]) -> ChatAnswer:
+    if not ts.ds.projects and not ts.ds.resourcing:
+        # Nothing was recognised in the scan: say so, rather than fail and report the model as unavailable.
+        return ChatAnswer(text=demo.no_answer(ts.ds), mode="llm")
     turns = [{"role": t["role"], "content": t["content"]} for t in history[-6:]]
     tool, kwargs = demo.route(ts, message)
     if tool == "help":

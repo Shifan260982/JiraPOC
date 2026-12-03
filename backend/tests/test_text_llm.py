@@ -51,6 +51,13 @@ def api(monkeypatch):
     return install
 
 
+def test_scan_with_no_recognised_data_explains_instead_of_failing(api):
+    fake = api({})
+    a = text_llm.answer(Toolset(store.put([], None)), "How many stories are in To Do?", [])
+    assert a.text.startswith("The pages that were read hold no project data") and a.mode == "llm"
+    assert fake.tried == []  # no model call needed
+
+
 def test_falls_back_to_next_model_on_rate_limit(api):
     fake = api({"a/first": 429, "b/second": "Fine."})
     assert text_llm.complete([{"role": "user", "content": "hi"}]) == ("Fine.", "b/second")
