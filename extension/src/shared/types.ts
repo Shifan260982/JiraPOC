@@ -1,14 +1,4 @@
 export interface Settings {
-  /** Pages the scan starts from. All must be on the utility tool's origin. */
-  startUrls: string[];
-  /** Only links matching one of these (`*` wildcard) are followed. Required, so the crawl never wanders. */
-  includePatterns: string[];
-  /** Links matching any of these are never visited, even if included. */
-  excludePatterns: string[];
-  maxPages: number;
-  /** Optional CSS selector of the tool's "next page" button for paginated tables. */
-  nextPageSelector: string;
-  maxPaginationClicks: number;
   backendUrl: string;
   dateOrder: "DMY" | "MDY";
 }
@@ -49,27 +39,8 @@ export interface PageResult {
   timedOut: boolean;
 }
 
-export interface ScanResult {
-  startedAt: string;
-  finishedAt: string;
-  pagesVisited: string[];
-  pagesFailed: { url: string; error: string }[];
+/** Everything read on the tool so far; kept in chrome.storage.session, so it is gone when the browser closes. */
+export interface Reads {
   tables: ExtractedTable[];
-  cancelled: boolean;
-  hitPageLimit: boolean;
+  readAt: string;
 }
-
-/** Messages on the "scan" port between side panel and service worker. */
-export type ScanRequest = { type: "start"; settings: Settings; openTab?: OpenTab } | { type: "cancel" };
-
-/** The tab the user is looking at: its page is read as it is now, not reloaded, so a single-page app keeps its view. */
-export interface OpenTab {
-  id: number;
-  url: string;
-}
-
-export type ScanEvent =
-  | { type: "progress"; visited: number; queued: number; url: string; tablesFound: number; rowsFound: number }
-  | { type: "pageError"; url: string; error: string }
-  | { type: "done"; result: ScanResult }
-  | { type: "fatal"; error: string };

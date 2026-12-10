@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, requiredOrigins, validateSettings } from "./settings";
-import { normaliseUrl, shouldFollow } from "./urls";
-
-const settings = {
-  ...DEFAULT_SETTINGS,
-  startUrls: ["https://tool.example.com/projects"],
-  includePatterns: ["https://tool.example.com/projects*", "https://tool.example.com/#/epic/*"],
-};
+import { originPattern } from "./settings";
+import { normaliseUrl } from "./urls";
 
 describe("normaliseUrl", () => {
   it("drops plain fragments and trailing slashes but keeps hash routes", () => {
@@ -21,38 +15,10 @@ describe("normaliseUrl", () => {
   });
 });
 
-describe("shouldFollow", () => {
-  it("follows included links on the tool origin only", () => {
-    expect(shouldFollow("https://tool.example.com/projects/PRJ", settings)).toBe(true);
-    expect(shouldFollow("https://tool.example.com/#/epic/7", settings)).toBe(true);
-    expect(shouldFollow("https://tool.example.com/admin", settings)).toBe(false);
-    expect(shouldFollow("https://evil.example.org/projects/PRJ", settings)).toBe(false);
-  });
-  it("never follows excluded links even when included", () => {
-    expect(shouldFollow("https://tool.example.com/projects/logout", settings)).toBe(false);
-    expect(shouldFollow("https://tool.example.com/projects/PRJ/delete", settings)).toBe(false);
-  });
-  it("treats regex characters in patterns literally", () => {
-    const s = { ...settings, includePatterns: ["https://tool.example.com/projects?id=*"] };
-    expect(shouldFollow("https://tool.example.com/projects?id=1", s)).toBe(true);
-    expect(shouldFollow("https://tool.example.com/projectsXid=1", s)).toBe(false);
-  });
-});
-
-describe("settings", () => {
-  it("requires only the tool address", () => {
-    expect(validateSettings(DEFAULT_SETTINGS)).toEqual(["Choose at least one page to read."]);
-    expect(validateSettings({ ...DEFAULT_SETTINGS, startUrls: ["https://tool.example.com/"] })).toEqual([]);
-  });
-  it("rejects a link pattern typed as the tool address", () => {
-    expect(validateSettings({ ...DEFAULT_SETTINGS, startUrls: ["localhost:5500/board.html/projects/*"] })[0]).toMatch(/not a pattern/);
-  });
-  it("follows the whole tool site when no include pattern is set", () => {
-    const s = { ...DEFAULT_SETTINGS, startUrls: ["https://tool.example.com/"] };
-    expect(shouldFollow("https://tool.example.com/board.html", s)).toBe(true);
-    expect(shouldFollow("https://other.example.com/board.html", s)).toBe(false);
-  });
-  it("requests only the tool and backend origins", () => {
-    expect(requiredOrigins(settings)).toEqual(["https://tool.example.com/*", "https://jirapoc-production.up.railway.app/*"]);
+describe("originPattern", () => {
+  it("asks for the whole site of a page or server, and nothing for non-web addresses", () => {
+    expect(originPattern("https://tool.example.com/projects/1?x=2")).toBe("https://tool.example.com/*");
+    expect(originPattern("http://localhost:8001")).toBe("http://localhost:8001/*");
+    expect(originPattern("chrome://extensions")).toBeNull();
   });
 });

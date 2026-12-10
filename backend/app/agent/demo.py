@@ -58,7 +58,7 @@ def no_answer(ds: Dataset) -> str:
     lines = [f"I couldn't find that in the pages that were read. They cover {', '.join(covers[:-1]) + ' and ' * (len(covers) > 1) + covers[-1]}."]
     if examples := suggestions(ds)[:3]:
         lines += ["You could ask, for example:", *(f"- {q}" for q in examples)]
-    lines.append("If the answer is on another page of the tool, choose that page in the side panel and read again.")
+    lines.append("If the answer is on another page or tab of the tool, open it and I will read it too.")
     return "\n".join(lines)
 
 

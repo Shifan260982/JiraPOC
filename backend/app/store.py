@@ -30,10 +30,12 @@ _lock = Lock()
 
 
 def put(projects: list[ProjectSnapshot], resourcing: ResourcingSnapshot | None,
-        tables: list[ScannedTable] | None = None) -> Dataset:
-    ds = Dataset(id=secrets.token_urlsafe(16), created=datetime.now(UTC), projects=projects, resourcing=resourcing,
-                 tables=tables or [])
+        tables: list[ScannedTable] | None = None, replace: str | None = None) -> Dataset:
+    """Stores a new dataset, or replaces dataset `replace` under the same id when it still exists."""
     with _lock:
+        ds_id = replace if replace in _datasets else secrets.token_urlsafe(16)
+        ds = Dataset(id=ds_id, created=datetime.now(UTC), projects=projects, resourcing=resourcing, tables=tables or [])
+        _datasets.pop(ds_id, None)  # re-insert at the end: most recently used
         _datasets[ds.id] = ds
         while len(_datasets) > MAX_DATASETS:
             _datasets.popitem(last=False)

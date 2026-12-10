@@ -19,7 +19,7 @@ Remove manual Jira/Foresight reporting. The assistant reads project and resourci
 Answers are computed from the client's own data by deterministic functions and cite their source (issue keys, workstreams, weeks); the language model only explains. It never invents progress, dates or allocations.
 
 ## Operating Context
-- Runs as a Chrome/Edge extension: a side panel for connecting and reading data, and a floating chat on Foresight tool pages only (confirmed).
+- Runs as a Chrome/Edge extension: turned on once per site from the toolbar icon, it then reads each page and tab the user opens on that site automatically, and a floating chat (the bot) on those pages answers from everything read so far, kept until the browser closes.
 - Foresight board: a static HTML export with workstreams grouped by programme; per workstream a month/week grid of outstanding bugs/stories by delivery point, milestones, weekly role allocations (permanent / contract / unknown, red when over-allocated) and % focus.
 - Jira CSV exports with standard and custom fields (Delivery Point, Developer, Lead Developer, Technical Analyst, Tester, blocking and test links, worklogs).
 - Demos to client stakeholders use synthetic sample data only (Doe surnames, invented keys and IDs), never real client data.
@@ -43,4 +43,4 @@ Answers are computed from the client's own data by deterministic functions and c
 5. Client data stays with the client; demos use synthetic data.
 
 ## Accessibility & Inclusion
-WCAG 2.2 AA for the side panel and chat: keyboard operable, visible focus, screen-reader announcements for scan progress and chat replies, colour never the only signal (over-allocation also labelled).
+WCAG 2.2 AA for the popup, options page and chat: keyboard operable, visible focus, screen-reader announcements for scan progress and chat replies, colour never the only signal (over-allocation also labelled).

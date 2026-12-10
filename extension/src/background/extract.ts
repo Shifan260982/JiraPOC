@@ -62,13 +62,22 @@ export async function extractPage(opts: ExtractOptions): Promise<PageResult> {
 
   // Headings/notes in scope of a table: classed or semantic headers that precede it within its ancestors.
   const MARKER = 'h1, h2, h3, h4, h5, h6, [role="heading"], caption, [class*="hdr"], [class*="header"], [class*="title"], [class*="note"]';
+  // The site's own banner and menus are not headings of a table.
+  const CHROME = 'header, nav, [role="banner"], [role="navigation"], [role="menubar"], [role="tablist"]';
+  // Filter buttons and inputs inside a heading ("Last 7 days", a search box) are not part of its text.
+  const CONTROLS = 'button, input, select, textarea, [role="button"], [role="tab"], [role="menu"], [role="listbox"]';
+  const headingText = (el: Element) => {
+    const copy = el.cloneNode(true) as Element;
+    copy.querySelectorAll(CONTROLS).forEach((c) => c.remove());
+    return textOf(copy);
+  };
   const contextOf = (table: Element) => {
     const found: { text: string; cls: string }[] = [];
     for (let node: Element | null = table; node?.parentElement && node !== document.body; node = node.parentElement) {
       const local: { text: string; cls: string }[] = [];
       for (let sib = node.previousElementSibling; sib; sib = sib.previousElementSibling) {
-        if (sib.matches(MARKER) && !sib.querySelector(TABLE_SELECTOR)) {
-          const text = textOf(sib);
+        if (sib.matches(MARKER) && !sib.matches(CHROME) && !sib.querySelector(`${TABLE_SELECTOR}, ${CHROME}`)) {
+          const text = headingText(sib);
           if (text && text.length <= 300) local.unshift({ text, cls: String(sib.className) });
         }
       }

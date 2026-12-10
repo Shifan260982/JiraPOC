@@ -87,4 +87,27 @@ describe("extractPage", () => {
     const page = await extractPage({ ...fast, nextPageSelector: ".next" });
     expect(page.tables).toHaveLength(1);
   });
+
+  it("keeps the site banner and filter buttons out of table headings, and reads tabs already in the page", async () => {
+    // Shaped like the client's single-page tool: a banner, then tab panels that are all in the page, one shown.
+    document.body.innerHTML = `
+      <header class="header">E4 Evolve4 Utilities <span>Work in progress</span><nav><a href="#">Home</a></nav></header>
+      <div id="tab-home" class="tab-content active">
+        <div class="section-header">Recently Created Stories
+          <button>Previous day</button><button>Last 7 days</button><input placeholder="Search key, summary">
+        </div>
+        <table><tr><th>Project / Epic</th><th>Stories created</th></tr><tr><td>TOFU - Yard Management</td><td>1</td></tr></table>
+      </div>
+      <div id="tab-programme" class="tab-content" style="display:none">
+        <div class="eps-card"><h3>Tickets</h3>
+          <table><thead><tr><th>Key</th><th>Status</th></tr></thead><tbody><tr><td>P18-10258</td><td>To Do</td></tr></tbody></table>
+        </div>
+      </div>`;
+    const { tables } = await extractPage(fast);
+    expect(tables.map((t) => t.context)).toEqual([
+      [{ text: "Recently Created Stories", cls: "section-header" }],
+      [{ text: "Tickets", cls: "" }],
+    ]);
+    expect(tables[1].rows[0][0].text).toBe("P18-10258");
+  });
 });

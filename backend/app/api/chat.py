@@ -40,7 +40,7 @@ def _model_label(engine: str) -> str | None:
 def _dataset(dataset_id: str) -> store.Dataset:
     ds = store.get(dataset_id)
     if ds is None:
-        raise HTTPException(404, "This data is no longer on the server. Read the tool again from the side panel.")
+        raise HTTPException(404, "This data is no longer on the server. Open a page of the tool and it will be read again.")
     return ds
 
 
