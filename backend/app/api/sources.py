@@ -1,9 +1,9 @@
 import hashlib
 import json
 import logging
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app import store
 from app.analytics import resourcing
@@ -27,14 +27,20 @@ def _unique_tables(scan: UtilityScan) -> list[ScannedTable]:
 
 
 @router.post("/utility/ingest")
-def ingest_utility_scan(scan: UtilityScan) -> dict[str, Any]:
-    """Normalise tables scanned by the extension from the utility tool, store them for the chat, and summarise."""
+def ingest_utility_scan(
+    scan: UtilityScan, dataset_id: Annotated[str | None, Query(max_length=64)] = None,
+) -> dict[str, Any]:
+    """Normalise tables scanned by the extension from the utility tool, store them for the chat, and summarise.
+
+    The extension re-sends everything read so far after each view; dataset_id updates that dataset in place,
+    so automatic reads don't push other users' datasets out of the store.
+    """
     snapshots, warnings, stats = map_scan(scan)
     board, board_warnings = map_foresight(scan)
     warnings += board_warnings
     if not snapshots and board is None:
         warnings.append("No Jira issue tables or resourcing board were found; the chat answers from the other tables read.")
-    dataset = store.put(snapshots, board, _unique_tables(scan))
+    dataset = store.put(snapshots, board, _unique_tables(scan), replace=dataset_id)
     stats["workstreams"] = len(board.workstreams) if board else 0
     stats["tables"] = len(dataset.tables)
     log.info("Utility scan ingested: dataset=%s %s, %d warning type(s)", dataset.id, stats, len(warnings))

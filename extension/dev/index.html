@@ -3,22 +3,60 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Extension preview</title>
+    <title>Mock tool (preview)</title>
     <style>
-      html, body { margin: 0; height: 100%; }
-      .frame { display: flex; height: 100vh; }
-      .frame iframe { flex: 1; border: 0; }
-      #panel { width: 400px; border-left: 1px solid #e8e8e8; overflow-y: auto; }
-      body[data-view="panel"] iframe, body[data-view="panel"] #chat, body[data-view="page"] #panel { display: none; }
-      body[data-view="panel"] #panel { width: 100%; border: 0; }
+      body { margin: 0; font: 14px "Segoe UI", system-ui, sans-serif; color: #1f2937; background: #f5f7fb; }
+      header { display: flex; gap: 24px; align-items: center; padding: 12px 24px; background: #0b2a6f; color: #fff; }
+      nav button { margin-right: 4px; padding: 6px 12px; border: 0; border-radius: 6px; background: transparent; color: #fff; cursor: pointer; }
+      nav button[aria-selected="true"] { background: rgba(255, 255, 255, 0.18); }
+      .tab-content { display: none; padding: 24px; }
+      .tab-content.active { display: block; }
+      .card { margin-bottom: 20px; padding: 16px; background: #fff; border-radius: 10px; }
+      .section-header { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-bottom: 8px; }
+      .section-header button { font-weight: 400; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; }
     </style>
   </head>
   <body>
-    <div class="frame">
-      <iframe src="http://localhost:5500/board.html" title="Foresight board (mock)"></iframe>
-      <div id="panel"></div>
+    <!-- A synthetic single-page tool: every tab stays at the same address; Programme fills in when first opened. -->
+    <header class="header">
+      <strong>Mock Utilities</strong> <span>Work in progress</span>
+      <nav role="tablist">
+        <button role="tab" data-tab="home" aria-selected="true">Home</button>
+        <button role="tab" data-tab="programme" aria-selected="false">Programme</button>
+      </nav>
+    </header>
+    <div id="tab-home" class="tab-content active">
+      <div class="card">
+        <div class="section-header">Recently Created Stories <button>Last 7 days</button><button>Last 30 days</button></div>
+        <table>
+          <thead><tr><th>Project / Epic</th><th>Stories created</th></tr></thead>
+          <tbody>
+            <tr><td>Billing / Invoices</td><td>3</td></tr>
+            <tr><td>Portal / Login</td><td>2</td></tr>
+            <tr><td>Total</td><td>5</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-    <div id="chat"></div>
+    <div id="tab-programme" class="tab-content"></div>
+    <script>
+      const programme = `
+        <div class="card"><h3>Tickets</h3>
+          <table><thead><tr><th>Key</th><th>Summary</th><th>Type</th><th>Status</th><th>Assignee</th></tr></thead><tbody>
+            <tr><td>DEMO-101</td><td>Checkout button misaligned</td><td>Bug</td><td>To Do</td><td>Sam Lee</td></tr>
+            <tr><td>DEMO-102</td><td>Export invoices to CSV</td><td>Story</td><td>In Progress</td><td>Ana Diaz</td></tr>
+            <tr><td>DEMO-103</td><td>Login times out</td><td>Bug</td><td>Done</td><td>Sam Lee</td></tr>
+          </tbody></table>
+        </div>`;
+      document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
+        document.querySelectorAll("nav button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+        document.querySelectorAll(".tab-content").forEach((t) => t.classList.toggle("active", t.id === `tab-${b.dataset.tab}`));
+        const panel = document.getElementById("tab-programme");
+        if (b.dataset.tab === "programme" && !panel.innerHTML.trim()) setTimeout(() => { panel.innerHTML = programme; }, 400);
+      }));
+    </script>
     <script type="module" src="./preview.tsx"></script>
   </body>
 </html>

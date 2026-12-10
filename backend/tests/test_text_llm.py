@@ -96,7 +96,7 @@ def test_unmatched_question_answers_from_overview(api, ts):
     assert a.tools_used == ["project_status"]
     # A helpful reply instead of a bare refusal: what the pages cover and questions they can answer.
     assert a.text.startswith("I couldn't find that in the pages that were read. They cover the ")
-    assert "workstreams" in a.text and "Jira issues in K41" in a.text and "\n- " in a.text and "read again" in a.text
+    assert "workstreams" in a.text and "Jira issues in K41" in a.text and "\n- " in a.text and "I will read it too" in a.text
 
 
 class ScriptedHTTP(FakeHTTP):
@@ -196,3 +196,12 @@ def test_demo_mode_says_it_cannot_answer_general_tables():
     from app.agent import demo
     a = demo.answer(Toolset(store.put([], None, general_scan(stories_table()).tables)), "How many stories were created?")
     assert "needs the language model" in a.text
+
+
+def test_ingest_with_dataset_id_updates_that_dataset_in_place():
+    from app.api.sources import ingest_utility_scan
+    first = ingest_utility_scan(general_scan(stories_table()))
+    again = ingest_utility_scan(general_scan(stories_table(), stories_table() | {"headers": ["Epic", "Bugs"]}),
+                                dataset_id=first["dataset_id"])
+    assert again["dataset_id"] == first["dataset_id"] and len(store.get(first["dataset_id"]).tables) == 2
+    assert ingest_utility_scan(general_scan(stories_table()), dataset_id="unknown-id")["dataset_id"] != "unknown-id"

@@ -28,10 +28,7 @@ function Face({ back }: { back?: boolean }) {
   );
 }
 
-/**
- * The assistant's mascot. Turns its back to scan the page, dives into the site while other pages are read, and
- * pops back out when the data is ready. Clicking it opens the chat once there is data.
- */
+/** The assistant's mascot. Turns its back to scan the page and pops back round when the data is ready. Clicking it opens the chat. */
 export function Bot({ status, perched, bubble, onActivate, onToggleBubble }: {
   status: BotStatus;
   perched: boolean;
@@ -40,11 +37,11 @@ export function Bot({ status, perched, bubble, onActivate, onToggleBubble }: {
   onToggleBubble: () => void;
 }) {
   const { state, text } = status;
-  const canChat = state === "ready" || state === "idle";
+  const canChat = state !== "scanning";
   return (
     <div className={`bot-row ${perched ? "perched" : ""}`}>
       {state === "scanning" && <div className="scan" aria-hidden="true"><span /></div>}
-      {bubble && text && state !== "away" && (
+      {bubble && text && (
         <div className="bubble" role="status">
           <p>{text}</p>
           {canChat
@@ -53,8 +50,7 @@ export function Bot({ status, perched, bubble, onActivate, onToggleBubble }: {
         </div>
       )}
       <button type="button" className={`bot ${state}`} onClick={canChat ? onActivate : onToggleBubble}
-        aria-label={canChat ? "Ask the project assistant" : text ?? "Project assistant"}
-        tabIndex={state === "away" ? -1 : 0}>
+        aria-label={canChat ? "Ask the project assistant" : text ?? "Project assistant"}>
         <span className="card">
           <Face />
           <Face back />

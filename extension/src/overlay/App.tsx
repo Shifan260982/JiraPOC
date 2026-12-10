@@ -79,7 +79,15 @@ const CloseIcon = () => (
   </svg>
 );
 
-export function ChatApp({ send, openSignal, bot = { state: "idle" } }: { send: Send; openSignal: number; bot?: BotStatus }) {
+/** Reading controls shown in the chat panel; left out where nothing is read automatically. */
+export interface ReadControls {
+  paused: boolean;
+  onTogglePause: () => void;
+  onClear: () => void;
+  onDownload: () => void;
+}
+
+export function ChatApp({ send, openSignal, bot = { state: "idle" }, ...controls }: { send: Send; openSignal: number; bot?: BotStatus } & Partial<ReadControls>) {
   const [open, setOpen] = useState(false);
   const [bubbleHidden, setBubbleHidden] = useState(false);
   const [status, setStatus] = useState<ChatStatus | null>(null);
@@ -145,7 +153,7 @@ export function ChatApp({ send, openSignal, bot = { state: "idle" } }: { send: S
     ? new Date(status.read_at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
     : status?.as_of ? new Date(status.as_of).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null;
 
-  const hasData = bot.state === "ready" || bot.state === "idle";
+  const hasData = bot.state !== "scanning";
   const botView = (
     <Bot status={bot} perched={open} bubble={!open && !bubbleHidden} onActivate={() => setOpen(true)}
       onToggleBubble={() => setBubbleHidden((h) => !h)} />
@@ -179,6 +187,14 @@ export function ChatApp({ send, openSignal, bot = { state: "idle" } }: { send: S
           </div>
           <button type="button" className="close" onClick={close} aria-label="Close chat"><CloseIcon /></button>
         </header>
+        {controls.onTogglePause && (
+          <div className="controls">
+            <span>{controls.paused ? "Reading paused" : "Reading this site automatically"}</span>
+            <button type="button" onClick={controls.onTogglePause}>{controls.paused ? "Resume" : "Pause"}</button>
+            <button type="button" onClick={controls.onDownload}>Download</button>
+            <button type="button" onClick={controls.onClear}>Clear data</button>
+          </div>
+        )}
 
         <div className="log" ref={logRef} role="log" aria-live="polite" aria-busy={busy}>
           {entries.length === 0 && (

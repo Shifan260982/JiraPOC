@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Jira Reporting Assistant",
-  "version": "0.1.0",
-  "description": "Reads project data from the client's utility tool and sends it to the reporting backend.",
+  "version": "0.2.0",
+  "description": "Reads project tables from the client's tool as you browse it, so you can ask questions about them.",
   "minimum_chrome_version": "116",
-  "action": { "default_title": "Open Jira Reporting Assistant" },
-  "side_panel": { "default_path": "sidepanel.html" },
+  "action": { "default_title": "Jira Reporting Assistant", "default_popup": "popup.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": false },
   "background": { "service_worker": "background.js", "type": "module" },
-  "permissions": ["sidePanel", "storage", "scripting", "tabs", "activeTab"],
+  "permissions": ["storage", "scripting", "activeTab"],
   "optional_host_permissions": ["https://*/*", "http://*/*"]
 }
