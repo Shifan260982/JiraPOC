@@ -28,7 +28,8 @@ from app.connectors.utility_app.mapper import ScannedTable
 log = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
-DEFAULT_MODELS = "nvidia/nemotron-3.5-bolt-e4b,nvidia/nemotron-3.5-lightning-30b-a3b,nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+# bolt-e4b last: it timed out (30 s) on every call in Dec 2026, delaying every answer.
+DEFAULT_MODELS = "nvidia/nemotron-3.5-lightning-30b-a3b,nvidia/nemotron-3-nano-omni-30b-a3b-reasoning,nvidia/nemotron-3.5-bolt-e4b"
 TIMEOUT_S = 30
 KEY_RE = re.compile(r"\b[A-Z][A-Z0-9_]*-\d+\b")
 
@@ -85,7 +86,9 @@ def complete(messages: list[dict[str, str]]) -> tuple[str, str]:
     url = os.getenv("LLM_BASE_URL", DEFAULT_BASE_URL).rstrip("/") + "/chat/completions"
     failures = []
     for model in models():
-        body = json.dumps({"model": model, "messages": messages, "temperature": 0, "max_tokens": 400}).encode()
+        # Nemotron otherwise spends the whole token budget on hidden reasoning and returns no content.
+        body = json.dumps({"model": model, "messages": messages, "temperature": 0, "max_tokens": 400,
+                           "chat_template_kwargs": {"enable_thinking": False}}).encode()
         req = urllib.request.Request(url, data=body, method="POST", headers={
             "Authorization": f"Bearer {key}", "Content-Type": "application/json", "Accept": "application/json"})
         try:
